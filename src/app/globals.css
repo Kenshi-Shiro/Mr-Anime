@@ -1,0 +1,174 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "Inter", ui-sans-serif, system-ui;
+  --font-display: "Outfit", "Inter", ui-sans-serif, system-ui;
+
+  /* Light mode by default; .dark overrides on <html> */
+  --background: 220 40% 98%;
+  --foreground: 224 35% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 224 35% 12%;
+  --muted: 220 20% 94%;
+  --muted-foreground: 220 12% 42%;
+  --primary: 262 83% 58%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 292 84% 60%;
+  --accent-foreground: 0 0% 100%;
+  --border: 220 20% 88%;
+  --ring: 262 83% 58%;
+  --danger: 0 72% 51%;
+}
+
+.dark {
+  --background: 228 40% 6%;
+  --foreground: 220 20% 96%;
+  --card: 228 30% 10%;
+  --card-foreground: 220 20% 96%;
+  --muted: 228 25% 14%;
+  --muted-foreground: 220 14% 62%;
+  --primary: 262 83% 62%;
+  --primary-foreground: 0 0% 100%;
+  --accent: 292 84% 62%;
+  --accent-foreground: 0 0% 100%;
+  --border: 228 20% 20%;
+  --ring: 262 83% 62%;
+  --danger: 0 72% 55%;
+}
+
+* {
+  border-color: hsl(var(--border));
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  font-family: var(--font-sans);
+  min-height: 100vh;
+}
+
+@layer base {
+  ::selection {
+    background: rgba(168, 85, 247, 0.35);
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+@layer components {
+  .glass {
+    @apply bg-card/70 backdrop-blur-xl border border-white/10 shadow-card;
+  }
+  .glass-dark {
+    @apply bg-black/50 backdrop-blur-xl border border-white/10;
+  }
+  .card-surface {
+    @apply rounded-2xl bg-card/80 backdrop-blur-md border border-border/60 shadow-card;
+  }
+  .btn-gradient {
+    @apply relative inline-flex items-center justify-center gap-2 rounded-xl bg-brand-gradient px-5 py-2.5 font-semibold text-white shadow-glow transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-card/60 px-4 py-2 font-medium transition-colors hover:bg-muted;
+  }
+  .input {
+    @apply w-full rounded-xl border border-border bg-background/60 px-4 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/50;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted-foreground;
+  }
+  .section-title {
+    @apply mb-4 flex items-center gap-3 text-xl font-bold tracking-tight sm:text-2xl;
+  }
+  .section-title::before {
+    content: "";
+    @apply h-6 w-1 rounded-full bg-brand-gradient;
+  }
+  .muted {
+    @apply text-muted-foreground;
+  }
+  .line-clamp-1 {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .line-clamp-3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  background: hsl(var(--muted));
+}
+.skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+  animation: shimmer 1.8s infinite;
+}
+
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+/* Logo */
+.logo-text {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  background: linear-gradient(135deg, #ffffff 0%, #ddd6fe 35%, #f0abfc 70%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 0 30px rgba(168, 85, 247, 0.25);
+}
+:root:not(.dark) .logo-text {
+  background: linear-gradient(135deg, #5b21b6 0%, #9333ea 45%, #db2777 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}

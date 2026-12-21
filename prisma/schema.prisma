@@ -1,0 +1,331 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AnimeFormat {
+  TV
+  MOVIE
+  OVA
+  ONA
+  SPECIAL
+  MUSIC
+}
+
+enum AnimeStatus {
+  RELEASING
+  FINISHED
+  NOT_YET_RELEASED
+  CANCELLED
+  HIATUS
+}
+
+enum Season {
+  WINTER
+  SPRING
+  SUMMER
+  FALL
+}
+
+enum ServerType {
+  HLS
+  MP4
+  EMBED
+}
+
+enum WatchStatus {
+  WATCHING
+  COMPLETED
+  ON_HOLD
+  DROPPED
+  PLAN_TO_WATCH
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  bio           String?   @db.Text
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts      Account[]
+  sessions      Session[]
+  watchlist     WatchlistItem[]
+  favorites     Favorite[]
+  watchHistory  WatchProgress[]
+  comments      Comment[]
+  reports       EpisodeReport[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Anime {
+  id              String       @id @default(cuid())
+  anilistId       Int          @unique
+  malId           Int?
+  titleRomaji     String
+  titleEnglish    String?
+  titleNative     String?
+  synonyms        String[]     @default([])
+  description     String?      @db.Text
+  coverImage      String?
+  bannerImage     String?
+  genres          String[]     @default([])
+  tags            String[]     @default([])
+  averageScore    Int?
+  popularity      Int?
+  status          AnimeStatus?
+  format          AnimeFormat?
+  season          Season?
+  seasonYear      Int?
+  episodesCount   Int?
+  duration        Int?
+  countryOfOrigin String?
+  trailerUrl      String?
+  trailerSite     String?
+  isAdult         Boolean      @default(false)
+  source          String?
+  studios         String[]     @default([])
+  nextAiringAt    DateTime?
+  nextAiringEpisode Int?
+  featured        Boolean      @default(false)
+  featuredOrder   Int          @default(0)
+  published       Boolean      @default(true)
+  anilistUpdatedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  episodes        Episode[]
+  characters      AnimeCharacter[]
+  relations       AnimeRelation[]    @relation("AnimeRelations")
+  relatedTo       AnimeRelation[]    @relation("RelatedTo")
+  recommendations AnimeRecommendation[] @relation("AnimeRecommendations")
+  recommendedBy   AnimeRecommendation[] @relation("RecommendedBy")
+  watchlist       WatchlistItem[]
+  favorites       Favorite[]
+  watchHistory    WatchProgress[]
+  comments        Comment[]
+
+  @@index([titleRomaji])
+  @@index([titleEnglish])
+  @@index([popularity])
+  @@index([averageScore])
+  @@index([updatedAt])
+  @@index([seasonYear, season])
+}
+
+model Episode {
+  id          String   @id @default(cuid())
+  animeId     String
+  number      Float
+  title       String?
+  description String?  @db.Text
+  thumbnail   String?
+  duration    Int?
+  published   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  anime      Anime          @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  servers    EpisodeServer[]
+  progress   WatchProgress[]
+  comments   Comment[]
+  reports    EpisodeReport[]
+
+  @@unique([animeId, number])
+  @@index([animeId, number])
+}
+
+model EpisodeServer {
+  id          String     @id @default(cuid())
+  episodeId   String
+  name        String
+  type        ServerType
+  url         String     @db.Text
+  quality     String?
+  isSub       Boolean    @default(true)
+  isDub       Boolean    @default(false)
+  subtitlesUrl String?   @db.Text
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@index([episodeId, sortOrder])
+}
+
+model AnimeCharacter {
+  id        String  @id @default(cuid())
+  animeId   String
+  anilistId Int?
+  name      String
+  role      String?
+  image     String?
+  voiceActor String?
+  voiceActorImage String?
+  sortOrder Int     @default(0)
+
+  anime Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@index([animeId])
+}
+
+model AnimeRelation {
+  id              String @id @default(cuid())
+  animeId         String
+  relatedAnimeId  String
+  relationType    String
+
+  anime        Anime @relation("AnimeRelations", fields: [animeId], references: [id], onDelete: Cascade)
+  relatedAnime Anime @relation("RelatedTo", fields: [relatedAnimeId], references: [id], onDelete: Cascade)
+
+  @@unique([animeId, relatedAnimeId, relationType])
+}
+
+model AnimeRecommendation {
+  id              String @id @default(cuid())
+  animeId         String
+  recommendedId   String
+  rating          Int    @default(0)
+
+  anime       Anime @relation("AnimeRecommendations", fields: [animeId], references: [id], onDelete: Cascade)
+  recommended Anime @relation("RecommendedBy", fields: [recommendedId], references: [id], onDelete: Cascade)
+
+  @@unique([animeId, recommendedId])
+}
+
+model WatchlistItem {
+  id        String      @id @default(cuid())
+  userId    String
+  animeId   String
+  status    WatchStatus @default(PLAN_TO_WATCH)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, animeId])
+  @@index([userId, status])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  userId    String
+  animeId   String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime Anime @relation(fields: [animeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, animeId])
+}
+
+model WatchProgress {
+  id         String   @id @default(cuid())
+  userId     String
+  animeId    String
+  episodeId  String
+  progress   Float    @default(0) // seconds
+  duration   Float    @default(0) // seconds
+  completed  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime   Anime   @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, episodeId])
+  @@index([userId, updatedAt])
+  @@index([userId, animeId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  userId    String
+  animeId   String
+  episodeId String?
+  content   String   @db.Text
+  isHidden  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  anime   Anime    @relation(fields: [animeId], references: [id], onDelete: Cascade)
+  episode Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@index([animeId, createdAt])
+  @@index([episodeId, createdAt])
+}
+
+model EpisodeReport {
+  id        String       @id @default(cuid())
+  userId    String?
+  episodeId String
+  serverId  String?
+  message   String       @db.Text
+  status    ReportStatus @default(OPEN)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  episode Episode @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+}
