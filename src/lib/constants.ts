@@ -41,8 +41,20 @@ export const WATCH_STATUSES = [
   { value: "PLAN_TO_WATCH", label: "Plan to Watch" },
 ] as const;
 
+const DEFAULT_ALLOWED_EMBED_DOMAINS = [
+  "www.youtube.com",
+  "youtube.com",
+  "youtu.be",
+  "player.vimeo.com",
+  // Built-in watch providers (AniList ID based embeds)
+  "embed.vidrift.net",
+  "vidrift.net",
+  "vidnest.fun",
+  "megaplay.buzz",
+];
+
 export const ALLOWED_EMBED_DOMAINS = (process.env.ALLOWED_EMBED_DOMAINS ||
-  "www.youtube.com,youtube.com,youtu.be,player.vimeo.com")
+  DEFAULT_ALLOWED_EMBED_DOMAINS.join(","))
   .split(",")
   .map((d) => d.trim().toLowerCase())
   .filter(Boolean);

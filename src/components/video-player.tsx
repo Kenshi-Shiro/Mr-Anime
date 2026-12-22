@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import type { ServerType } from "@prisma/client";
 
 export type PlayerServer = {
@@ -13,6 +13,7 @@ export type PlayerServer = {
   isSub: boolean;
   isDub: boolean;
   subtitlesUrl: string | null;
+  provider?: string | null;
 };
 
 export function VideoPlayer({
@@ -33,10 +34,11 @@ export function VideoPlayer({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [loading, setLoading] = useState(server.type !== "EMBED");
   const [error, setError] = useState<string | null>(null);
+  const [embedKey, setEmbedKey] = useState(0);
   const initializedRef = useRef(false);
 
   useEffect(() => {
-    setLoading(server.type !== "EMBED");
+    setLoading(true);
     setError(null);
     initializedRef.current = false;
   }, [server.id, server.url, server.type]);
@@ -54,35 +56,40 @@ export function VideoPlayer({
       }
     }
 
-    video.addEventListener("loadedmetadata", onLoadedMetadata);
-    video.addEventListener("error", () => {
+    const onError = () => {
       setError("This video could not be loaded. Try another server or report a broken link.");
       setLoading(false);
-    });
+    };
+
+    video.addEventListener("loadedmetadata", onLoadedMetadata);
+    video.addEventListener("error", onError);
 
     if (server.type === "HLS") {
       if (video.canPlayType("application/vnd.apple.mpegurl")) {
         video.src = server.url;
       } else {
-        import("hls.js").then(({ default: Hls }) => {
-          if (Hls.isSupported() && videoRef.current) {
-            hls = new Hls({ enableWorker: true, lowLatencyMode: false });
-            hls.loadSource(server.url);
-            hls.attachMedia(videoRef.current);
-            hls.on(Hls.Events.ERROR, (_event, data) => {
-              if (data.fatal) {
-                setError("Failed to load HLS stream. Try another server.");
-                setLoading(false);
-              }
-            });
-          } else {
-            setError("HLS playback is not supported in this browser.");
+        import("hls.js")
+          .then(({ default: Hls }) => {
+            if (Hls.isSupported() && videoRef.current) {
+              hls = new Hls({ enableWorker: true, lowLatencyMode: false });
+              hls.loadSource(server.url);
+              hls.attachMedia(videoRef.current);
+              hls.on(Hls.Events.MANIFEST_PARSED, () => setLoading(false));
+              hls.on(Hls.Events.ERROR, (_event, data) => {
+                if (data.fatal) {
+                  setError("Failed to load HLS stream. Try another server.");
+                  setLoading(false);
+                }
+              });
+            } else {
+              setError("HLS playback is not supported in this browser.");
+              setLoading(false);
+            }
+          })
+          .catch(() => {
+            setError("Failed to initialize video player.");
             setLoading(false);
-          }
-        }).catch(() => {
-          setError("Failed to initialize video player.");
-          setLoading(false);
-        });
+          });
       }
     } else {
       video.src = server.url;
@@ -91,6 +98,7 @@ export function VideoPlayer({
 
     return () => {
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
+      video.removeEventListener("error", onError);
       if (hls) hls.destroy();
       video.removeAttribute("src");
       video.load();
@@ -109,29 +117,65 @@ export function VideoPlayer({
   }
 
   if (server.type === "EMBED") {
-    let embedUrl: URL;
+    let embedUrl: URL | null = null;
     try {
       embedUrl = new URL(server.url);
     } catch {
-      return <div className="flex aspect-video items-center justify-center rounded-xl bg-black text-sm text-red-400">Invalid embed URL</div>;
+      embedUrl = null;
     }
     return (
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black">
-        <iframe
-          src={embedUrl.toString()}
-          title={title}
-          className="absolute inset-0 h-full w-full"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
-          referrerPolicy="strict-origin-when-cross-origin"
-        />
+      <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border/70 bg-black shadow-2xl">
+        {embedUrl ? (
+          <iframe
+            key={`${server.id}-${embedKey}`}
+            src={embedUrl.toString()}
+            title={title}
+            className="absolute inset-0 h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            onLoad={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              setError("This embed could not be loaded. Try another server.");
+            }}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center p-6 text-sm text-red-400">Invalid embed URL</div>
+        )}
+
+        {loading && !error && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50">
+            <div className="flex items-center gap-3 rounded-full border border-white/10 bg-black/60 px-4 py-2 text-sm text-white backdrop-blur">
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+              Loading server...
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 p-6 text-center">
+            <AlertTriangle className="h-8 w-8 text-amber-400" />
+            <p className="max-w-md text-sm text-red-200">{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setLoading(true);
+                setEmbedKey((k) => k + 1);
+              }}
+              className="btn-ghost !border-white/20 !bg-white/5 !text-white hover:!bg-white/10"
+            >
+              <RefreshCw className="h-4 w-4" /> Retry server
+            </button>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black shadow-2xl">
+    <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border/70 bg-black shadow-2xl">
       <video
         ref={videoRef}
         className="h-full w-full"
@@ -139,6 +183,9 @@ export function VideoPlayer({
         playsInline
         preload="metadata"
         poster={poster || undefined}
+        onCanPlay={() => setLoading(false)}
+        onWaiting={() => setLoading(true)}
+        onPlaying={() => setLoading(false)}
         onTimeUpdate={handleTimeUpdate}
         onPause={() => {
           const video = videoRef.current;
@@ -155,14 +202,15 @@ export function VideoPlayer({
         Your browser does not support video playback.
       </video>
 
-      {loading && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/40">
+      {loading && !error && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35">
           <Loader2 className="h-10 w-10 animate-spin text-primary" />
         </div>
       )}
       {error && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/85 p-6 text-center">
-          <p className="text-sm text-red-300">{error}</p>
+          <AlertTriangle className="h-8 w-8 text-amber-400" />
+          <p className="max-w-md text-sm text-red-200">{error}</p>
           <p className="text-xs text-white/60">Switch servers using the controls below the player.</p>
         </div>
       )}

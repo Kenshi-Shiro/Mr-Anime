@@ -65,6 +65,10 @@ model User {
   passwordHash  String?
   role          Role      @default(USER)
   bio           String?   @db.Text
+  preferredAudio    String  @default("sub")
+  preferredProvider String  @default("vidrift")
+  autoNext          Boolean @default(true)
+  themePreference   String  @default("dark")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

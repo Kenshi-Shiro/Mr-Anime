@@ -36,10 +36,13 @@ export default async function HistoryPage() {
           return (
             <Link key={item.id} href={`/watch/${item.episodeId}`} className="card-surface flex items-center gap-4 p-3 transition-colors hover:border-primary/50">
               <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-muted">
-                {item.episode.thumbnail ? (
+                {item.episode.thumbnail || item.anime.coverImage ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.episode.thumbnail} alt="" className="h-full w-full object-cover" />
+                  <img src={item.episode.thumbnail || item.anime.coverImage || ""} alt="" className="h-full w-full object-cover" />
                 ) : null}
+                <div className="absolute inset-x-0 bottom-0 h-1 bg-black/30">
+                  <div className="h-full bg-brand-gradient" style={{ width: `${percent}%` }} />
+                </div>
               </div>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-1 text-sm font-semibold">{item.anime.titleEnglish || item.anime.titleRomaji}</p>
@@ -47,6 +50,7 @@ export default async function HistoryPage() {
                   Episode {item.episode.number} • {item.completed ? "Completed" : `${percent}% watched`} • {new Date(item.updatedAt).toLocaleDateString()}
                 </p>
               </div>
+              <span className="hidden text-xs text-primary sm:block">Resume</span>
             </Link>
           );
         })}

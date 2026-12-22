@@ -16,8 +16,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     include: { anime: true },
   }).catch(() => null);
   if (!episode) return { title: "Watch" };
+  const title = episode.anime.titleEnglish || episode.anime.titleRomaji;
   return {
-    title: `Episode ${episode.number} — ${episode.anime.titleEnglish || episode.anime.titleRomaji}`,
+    title: `Episode ${episode.number} — ${title}`,
     description: `Watch episode ${episode.number} of ${episode.anime.titleRomaji} on Mr.Anime.`,
   };
 }
@@ -37,7 +38,7 @@ export default async function WatchPage({ params }: Props) {
 
   if (!episode || !episode.published) notFound();
 
-  const [allEpisodes, progress] = await Promise.all([
+  const [allEpisodes, progress, userPrefs] = await Promise.all([
     prisma.episode.findMany({
       where: { animeId: episode.animeId, published: true },
       orderBy: { number: "asc" },
@@ -47,6 +48,12 @@ export default async function WatchPage({ params }: Props) {
       ? prisma.watchProgress.findUnique({
           where: { userId_episodeId: { userId: session.user.id, episodeId } },
         }).catch(() => null)
+      : null,
+    session?.user
+      ? (prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { preferredAudio: true, preferredProvider: true, autoNext: true } as any,
+        } as any).catch(() => null) as Promise<{ preferredAudio?: string | null; preferredProvider?: string | null; autoNext?: boolean | null } | null>)
       : null,
   ]);
 
@@ -72,13 +79,18 @@ export default async function WatchPage({ params }: Props) {
   return (
     <WatchClient
       animeId={episode.anime.id}
+      anilistId={episode.anime.anilistId}
       animeTitle={episode.anime.titleEnglish || episode.anime.titleRomaji}
       animeSlugTitle={episode.anime.titleRomaji}
+      coverImage={episode.anime.coverImage}
       episodes={episodes}
       currentIndex={currentIndex}
       poster={episode.anime.bannerImage || episode.anime.coverImage}
       initialProgress={progress?.progress ?? 0}
       initialDuration={progress?.duration ?? 0}
+      initialAudio={(userPrefs?.preferredAudio as "sub" | "dub" | null) ?? "sub"}
+      initialProvider={userPrefs?.preferredProvider ?? "vidrift"}
+      initialAutoNext={userPrefs?.autoNext ?? true}
     />
   );
 }
